@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Wallet & Slip Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* ===== CSS Variables & Base ===== */
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2230;
+    --border: #2a2f3e;
+    --accent: #4ade80;       /* green */
+    --accent2: #f97316;      /* orange */
+    --danger: #ef4444;
+    --text: #e8ecf4;
+    --muted: #6b7594;
+    --gold: #fbbf24;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Prompt', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(74,222,128,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(249,115,22,0.06) 0%, transparent 60%);
+  }
+
+  /* ===== Header ===== */
+  .header-glow {
+    text-shadow: 0 0 30px rgba(74,222,128,0.4);
+  }
+
+  /* ===== Cards ===== */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+  }
+
+  .card-sm {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+  }
+
+  /* ===== Summary stat ===== */
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+
+  /* ===== Inputs ===== */
+  input, select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-family: 'Prompt', sans-serif;
+    font-size: 0.9rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+
+  /* ===== Buttons ===== */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0.5rem 1.1rem;
+    border-radius: 8px;
+    font-family: 'Prompt', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-green  { background: var(--accent); color: #0d0f14; }
+  .btn-orange { background: var(--accent2); color: #fff; }
+  .btn-red    { background: var(--danger); color: #fff; }
+  .btn-ghost  { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn:hover  { opacity: 0.88; }
+
+  /* ===== Status badges ===== */
+  .badge-paid    { background: rgba(74,222,128,0.15); color: var(--accent); border: 1px solid rgba(74,222,128,0.3); }
+  .badge-unpaid  { background: rgba(239,68,68,0.15);  color: #f87171;       border: 1px solid rgba(239,68,68,0.3); }
+
+  /* ===== Expense row highlight ===== */
+  .row-paid   { border-left: 3px solid var(--accent); }
+  .row-unpaid { border-left: 3px solid var(--danger);  box-shadow: inset 0 0 20px rgba(239,68,68,0.04); }
+
+  /* ===== Progress bar ===== */
+  .progress-track {
+    background: var(--surface2);
+    border-radius: 99px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.5s ease;
+  }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 999;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    max-width: 500px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    transform: scale(0.95);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal-box { transform: scale(1); }
+
+  /* ===== Scrollbar ===== */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  /* ===== Divider ===== */
+  .divider { border-color: var(--border); }
+
+  /* ===== Tip box ===== */
+  .tip-box {
+    background: linear-gradient(135deg, rgba(251,191,36,0.08), rgba(249,115,22,0.06));
+    border: 1px solid rgba(251,191,36,0.2);
+    border-radius: 12px;
+  }
+
+  /* ===== Toggle switch ===== */
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .toggle-track {
+    width: 42px; height: 22px;
+    border-radius: 99px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    position: relative;
+    transition: background 0.2s;
+  }
+  .toggle-track.on { background: var(--accent); border-color: var(--accent); }
+  .toggle-knob {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+  .toggle-track.on .toggle-knob { left: 22px; }
+
+  /* ===== Animations ===== */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .animate-in { animation: slideIn 0.25s ease forwards; }
+
+  /* ===== Section label ===== */
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 640px) {
+    .stat-value { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== MODAL: ดูสลิป ===== -->
+<div id="slipModal" class="modal-overlay" onclick="closeSlipModal(event)">
+  <div class="modal-box text-center">
+    <p class="section-label mb-4">หลักฐานการชำระเงิน</p>
+    <img id="slipImg" src="" alt="slip" style="max-width:100%;border-radius:12px;border:1px solid var(--border);" />
+    <button class="btn btn-ghost mt-5 w-full" onclick="closeSlipModalBtn()">ปิด</button>
+  </div>
+</div>
+
+<!-- ===== HEADER ===== -->
+<header class="border-b border-[var(--border)] sticky top-0 z-50" style="background:rgba(13,15,20,0.85);backdrop-filter:blur(12px);">
+  <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div style="width:36px;height:36px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;">
+        <span style="font-size:1.1rem;">💰</span>
+      </div>
+      <div>
+        <h1 class="header-glow font-bold text-lg leading-none" style="color:var(--accent);">Smart Wallet</h1>
+        <p class="text-xs" style="color:var(--muted);">& Slip Dashboard</p>
+      </div>
+    </div>
+    <div id="headerDate" class="text-xs px-3 py-1 rounded-full" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);"></div>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+  <!-- ===== SUMMARY DASHBOARD ===== -->
+  <section>
+    <p class="section-label mb-3">ภาพรวมการเงิน</p>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <!-- รายรับ -->
+      <div class="card-sm">
+        <p class="text-xs mb-1" style="color:var(--muted);">รายรับรวม</p>
+        <p id="sumIncome" class="stat-value" style="color:var(--accent);">฿0</p>
+      </div>
+      <!-- รายจ่ายทั้งหมด -->
+      <div class="card-sm">
+        <p class="text-xs mb-1" style="color:var(--muted);">รายจ่ายทั้งหมด</p>
+        <p id="sumExpense" class="stat-value" style="color:var(--accent2);">฿0</p>
+      </div>
+      <!-- จ่ายแล้ว -->
+      <div class="card-sm">
+        <p class="text-xs mb-1" style="color:var(--muted);">จ่ายแล้ว</p>
+        <p id="sumPaid" class="stat-value" style="color:#4ade80;">฿0</p>
+      </div>
+      <!-- ค้างชำระ -->
+      <div class="card-sm">
+        <p class="text-xs mb-1" style="color:var(--muted);">ค้างชำระ</p>
+        <p id="sumUnpaid" class="stat-value" style="color:#f87171;">฿0</p>
+      </div>
+    </div>
+
+    <!-- เงินคงเหลือ + progress bar -->
+    <div class="card mt-3">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <p class="text-xs mb-1" style="color:var(--muted);">เงินคงเหลือ (รายรับ − รายจ่ายทั้งหมด)</p>
+          <p id="sumBalance" class="stat-value">฿0</p>
+        </div>
+        <div id="balanceIcon" class="text-3xl">🤔</div>
+      </div>
+      <!-- progress bar -->
+      <div class="flex items-center gap-2 mt-2">
+        <span class="text-xs" style="color:var(--muted);white-space:nowrap;">สัดส่วนรายจ่าย</span>
+        <div class="progress-track flex-1">
+          <div id="expenseBar" class="progress-fill" style="width:0%;background:var(--accent2);"></div>
+        </div>
+        <span id="expenseRatio" class="text-xs font-mono" style="color:var(--accent2);white-space:nowrap;">0%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== AI ADVISOR ===== -->
+  <div id="advisorBox" class="tip-box p-4 hidden animate-in">
+    <div class="flex gap-3">
+      <span class="text-2xl">🤖</span>
+      <div>
+        <p class="font-semibold text-sm mb-1" style="color:var(--gold);">คำแนะนำจาก AI Advisor</p>
+        <p id="advisorText" class="text-sm leading-relaxed" style="color:#fde68a;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TWO COLUMNS: Income + Expense ===== -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+
+    <!-- ===== INCOME SECTION ===== -->
+    <section class="card space-y-4">
+      <div class="flex items-center justify-between">
+        <p class="section-label">บันทึกรายรับ</p>
+        <span class="text-lg">💵</span>
+      </div>
+      <hr class="divider" />
+
+      <!-- form เพิ่มรายรับ -->
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs block mb-1" style="color:var(--muted);">วันที่</label>
+            <input type="date" id="incDate" />
+          </div>
+          <div>
+            <label class="text-xs block mb-1" style="color:var(--muted);">จำนวนเงิน (บาท)</label>
+            <input type="number" id="incAmt" placeholder="0.00" min="0" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs block mb-1" style="color:var(--muted);">รายละเอียด</label>
+          <input type="text" id="incDesc" placeholder="เช่น เงินเดือน, รายได้พิเศษ" />
+        </div>
+        <button class="btn btn-green w-full mt-1" onclick="addIncome()">+ เพิ่มรายรับ</button>
+      </div>
+
+      <!-- รายการรายรับ -->
+      <div id="incomeList" class="space-y-2 mt-2"></div>
+    </section>
+
+    <!-- ===== EXPENSE SECTION ===== -->
+    <section class="card space-y-4">
+      <div class="flex items-center justify-between">
+        <p class="section-label">วางแผนรายจ่าย</p>
+        <span class="text-lg">📋</span>
+      </div>
+      <hr class="divider" />
+
+      <!-- form เพิ่มรายจ่าย -->
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs block mb-1" style="color:var(--muted);">รายละเอียด</label>
+            <input type="text" id="expDesc" placeholder="เช่น ค่างวดรถ" />
+          </div>
+          <div>
+            <label class="text-xs block mb-1" style="color:var(--muted);">หมวดหมู่</label>
+            <select id="expCat">
+              <option value="ที่อยู่อาศัย">🏠 ที่อยู่อาศัย</option>
+              <option value="ยานพาหนะ">🚗 ยานพาหนะ</option>
+              <option value="อาหาร">🍜 อาหาร</option>
+              <option value="สาธารณูปโภค">💡 สาธารณูปโภค</option>
+              <option value="ของใช้">🛒 ของใช้</option>
+              <option value="สุขภาพ">💊 สุขภาพ</option>
+              <option value="บันเทิง">🎮 บันเทิง</option>
+              <option value="อื่นๆ">📦 อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs block mb-1" style="color:var(--muted);">จำนวนเงิน (บาท)</label>
+          <input type="number" id="expAmt" placeholder="0.00" min="0" />
+        </div>
+        <button class="btn btn-orange w-full mt-1" onclick="addExpense()">+ เพิ่มรายจ่าย</button>
+      </div>
+
+      <!-- รายการรายจ่าย -->
+      <div id="expenseList" class="space-y-2 mt-2"></div>
+    </section>
+
+  </div>
+</main>
+
+<!-- ===== FOOTER ===== -->
+<footer class="text-center py-6 mt-4">
+  <p class="text-xs" style="color:var(--muted);">Smart Wallet & Slip Dashboard • ข้อมูลทั้งหมดบันทึกใน LocalStorage ของคุณ 🔒</p>
+</footer>
+
+<script>
+/* ==========================================
+   DATA LAYER — LocalStorage helpers
+   ========================================== */
+
+// โหลดข้อมูลจาก LocalStorage (ถ้าไม่มีให้ใช้ค่าเริ่มต้น)
+function loadData() {
+  const defaultIncome = [{
+    id: Date.now(),
+    date: (() => {
+      const d = new Date();
+      d.setDate(26);
+      return d.toISOString().split('T')[0];
+    })(),
+    desc: 'เงินเดือนเข้า',
+    amount: 16700
+  }];
+  const defaultExpenses = [
+    { id: Date.now()+1, desc:'ค่างวดรถ',   cat:'ยานพาหนะ',   amount:3500,  paid:false, slip:null },
+    { id: Date.now()+2, desc:'ค่าห้อง',    cat:'ที่อยู่อาศัย',  amount:4500,  paid:false, slip:null },
+    { id: Date.now()+3, desc:'ค่าไฟ',      cat:'สาธารณูปโภค', amount:600,   paid:false, slip:null },
+    { id: Date.now()+4, desc:'ค่าของใช้',  cat:'ของใช้',     amount:1200,  paid:false, slip:null },
+  ];
+  return {
+    income:   JSON.parse(localStorage.getItem('sw_income'))   || defaultIncome,
+    expenses: JSON.parse(localStorage.getItem('sw_expenses')) || defaultExpenses
+  };
+}
+
+// บันทึกลง LocalStorage
+function saveData() {
+  localStorage.setItem('sw_income',   JSON.stringify(state.income));
+  localStorage.setItem('sw_expenses', JSON.stringify(state.expenses));
+}
+
+/* ==========================================
+   STATE
+   ========================================== */
+let state = loadData();
+
+/* ==========================================
+   UTILITIES
+   ========================================== */
+// จัดรูปแบบตัวเลขเงิน
+function fmt(n) {
+  return '฿' + Number(n).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+// emoji หมวดหมู่
+const catEmoji = {
+  'ที่อยู่อาศัย':'🏠','ยานพาหนะ':'🚗','อาหาร':'🍜',
+  'สาธารณูปโภค':'💡','ของใช้':'🛒','สุขภาพ':'💊',
+  'บันเทิง':'🎮','อื่นๆ':'📦'
+};
+
+/* ==========================================
+   RENDER — INCOME LIST
+   ========================================== */
+function renderIncome() {
+  const el = document.getElementById('incomeList');
+  if (!state.income.length) {
+    el.innerHTML = `<p class="text-xs text-center py-3" style="color:var(--muted);">ยังไม่มีรายรับ</p>`;
+    return;
+  }
+  el.innerHTML = state.income.map(item => `
+    <div class="card-sm flex items-center justify-between animate-in row-paid">
+      <div>
+        <p class="font-medium text-sm">${item.desc}</p>
+        <p class="text-xs mt-0.5" style="color:var(--muted);">${item.date}</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="font-mono font-bold text-sm" style="color:var(--accent);">${fmt(item.amount)}</span>
+        <button class="btn btn-ghost" style="padding:4px 8px;font-size:0.75rem;" onclick="deleteIncome(${item.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ==========================================
+   RENDER — EXPENSE LIST
+   ========================================== */
+function renderExpenses() {
+  const el = document.getElementById('expenseList');
+  if (!state.expenses.length) {
+    el.innerHTML = `<p class="text-xs text-center py-3" style="color:var(--muted);">ยังไม่มีรายจ่าย</p>`;
+    return;
+  }
+  el.innerHTML = state.expenses.map(item => {
+    const rowClass = item.paid ? 'row-paid' : 'row-unpaid';
+    const badge    = item.paid
+      ? `<span class="badge-paid text-xs px-2 py-0.5 rounded-full font-medium">✓ จ่ายแล้ว</span>`
+      : `<span class="badge-unpaid text-xs px-2 py-0.5 rounded-full font-medium">⚠ ค้างชำระ</span>`;
+
+    // ปุ่ม upload / ดูสลิป
+    const slipBtn = item.paid
+      ? item.slip
+        ? `<button class="btn btn-ghost" style="padding:4px 10px;font-size:0.75rem;" onclick="viewSlip(${item.id})">🧾 ดูสลิป</button>`
+        : `<label class="btn btn-ghost" style="padding:4px 10px;font-size:0.75rem;cursor:pointer;">
+             📎 แนบสลิป
+             <input type="file" accept="image/*" style="display:none;" onchange="uploadSlip(event, ${item.id})" />
+           </label>`
+      : '';
+
+    return `
+    <div class="card-sm ${rowClass} animate-in" id="exp-${item.id}">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span>${catEmoji[item.cat] || '📦'}</span>
+            <p class="font-medium text-sm truncate">${item.desc}</p>
+            <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--surface);color:var(--muted);border:1px solid var(--border);">${item.cat}</span>
+          </div>
+          <div class="flex items-center gap-2 mt-2 flex-wrap">
+            ${badge}
+            <!-- Toggle switch -->
+            <label class="toggle-wrap" title="${item.paid ? 'คลิกเพื่อตั้งเป็นค้างชำระ' : 'คลิกเพื่อทำเครื่องหมายว่าจ่ายแล้ว'}">
+              <div class="toggle-track ${item.paid ? 'on' : ''}" onclick="togglePaid(${item.id})">
+                <div class="toggle-knob"></div>
+              </div>
+              <span class="text-xs" style="color:var(--muted);">${item.paid ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}</span>
+            </label>
+            ${slipBtn}
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="font-mono font-bold text-sm" style="color:${item.paid ? 'var(--accent)' : '#f87171'};">${fmt(item.amount)}</span>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:0.75rem;" onclick="deleteExpense(${item.id})">✕</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ==========================================
+   RENDER — SUMMARY
+   ========================================== */
+function renderSummary() {
+  const totalIncome  = state.income.reduce((s, i) => s + i.amount, 0);
+  const totalExpense = state.expenses.reduce((s, i) => s + i.amount, 0);
+  const paidAmt      = state.expenses.filter(i => i.paid).reduce((s, i) => s + i.amount, 0);
+  const unpaidAmt    = state.expenses.filter(i => !i.paid).reduce((s, i) => s + i.amount, 0);
+  const balance      = totalIncome - totalExpense;
+  const ratio        = totalIncome > 0 ? (totalExpense / totalIncome) * 100 : 0;
+
+  document.getElementById('sumIncome').textContent  = fmt(totalIncome);
+  document.getElementById('sumExpense').textContent = fmt(totalExpense);
+  document.getElementById('sumPaid').textContent    = fmt(paidAmt);
+  document.getElementById('sumUnpaid').textContent  = fmt(unpaidAmt);
+
+  const balEl = document.getElementById('sumBalance');
+  balEl.textContent = fmt(balance);
+  balEl.style.color = balance >= 0 ? 'var(--accent)' : 'var(--danger)';
+
+  // icon
+  document.getElementById('balanceIcon').textContent =
+    balance < 0 ? '😰' : ratio > 70 ? '😟' : ratio > 50 ? '🙂' : '😄';
+
+  // progress bar
+  const barPct = Math.min(ratio, 100);
+  const barEl  = document.getElementById('expenseBar');
+  barEl.style.width = barPct + '%';
+  barEl.style.background = ratio > 70 ? 'var(--danger)' : ratio > 50 ? 'var(--accent2)' : 'var(--accent)';
+  document.getElementById('expenseRatio').textContent = ratio.toFixed(1) + '%';
+  document.getElementById('expenseRatio').style.color =
+    ratio > 70 ? 'var(--danger)' : ratio > 50 ? 'var(--accent2)' : 'var(--accent)';
+
+  // AI Advisor
+  renderAdvisor(ratio, balance, totalIncome, unpaidAmt);
+}
+
+/* ==========================================
+   RENDER — AI ADVISOR
+   ========================================== */
+function renderAdvisor(ratio, balance, income, unpaid) {
+  const box  = document.getElementById('advisorBox');
+  const text = document.getElementById('advisorText');
+
+  if (income === 0) { box.classList.add('hidden'); return; }
+
+  box.classList.remove('hidden');
+
+  let msg = '';
+  if (ratio > 90) {
+    msg = `⚠️ รายจ่ายของคุณสูงถึง ${ratio.toFixed(1)}% ของรายรับ — นั่นคือเกือบทั้งหมดแล้วนะคะ! แนะนำให้ลองตัดค่าใช้จ่ายที่ไม่จำเป็น เช่น ค่าบันเทิง หรือสมัครสมาชิกที่ไม่ได้ใช้จริง แล้วพยายามเก็บออมอย่างน้อย 10% ของรายรับไว้ก่อนเลยค่ะ`;
+  } else if (ratio > 70) {
+    msg = `📊 รายจ่ายสูงถึง ${ratio.toFixed(1)}% ของรายรับ — ควรระวังนะคะ! หลักการ 50/30/20 แนะนำให้ค่าใช้จ่ายจำเป็นไม่เกิน 50% ค่าใช้จ่ายส่วนตัว 30% และออม 20% ลองปรับดูในเดือนหน้าค่ะ`;
+  } else if (ratio > 50) {
+    msg = `👍 รายจ่ายอยู่ที่ ${ratio.toFixed(1)}% — อยู่ในเกณฑ์ที่ดี! ยังมีพื้นที่สำหรับออมและลงทุนนะคะ หากยังมีบิลค้างชำระ (${fmt(unpaid)}) อย่าลืมจัดการให้เรียบร้อยด้วยนะคะ`;
+  } else {
+    msg = `🎉 ยอดเยี่ยม! รายจ่ายอยู่ที่เพียง ${ratio.toFixed(1)}% ของรายรับ คุณบริหารการเงินได้ดีมากค่ะ ลองนำส่วนที่เหลือ (${fmt(balance)}) ไปลงทุนหรือเปิดกองทุนสำรองเลี้ยงชีพเพิ่มเติมก็ดีนะคะ! 🌟`;
+  }
+  text.textContent = msg;
+}
+
+/* ==========================================
+   ACTIONS — INCOME
+   ========================================== */
+function addIncome() {
+  const date = document.getElementById('incDate').value;
+  const desc = document.getElementById('incDesc').value.trim();
+  const amt  = parseFloat(document.getElementById('incAmt').value);
+
+  if (!desc || isNaN(amt) || amt <= 0) {
+    alert('กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้องค่ะ');
+    return;
+  }
+  state.income.push({ id: Date.now(), date: date || new Date().toISOString().split('T')[0], desc, amount: amt });
+  saveData(); render();
+  // reset
+  document.getElementById('incDesc').value = '';
+  document.getElementById('incAmt').value  = '';
+}
+
+function deleteIncome(id) {
+  if (!confirm('ลบรายรับรายการนี้?')) return;
+  state.income = state.income.filter(i => i.id !== id);
+  saveData(); render();
+}
+
+/* ==========================================
+   ACTIONS — EXPENSE
+   ========================================== */
+function addExpense() {
+  const desc = document.getElementById('expDesc').value.trim();
+  const cat  = document.getElementById('expCat').value;
+  const amt  = parseFloat(document.getElementById('expAmt').value);
+
+  if (!desc || isNaN(amt) || amt <= 0) {
+    alert('กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้องค่ะ');
+    return;
+  }
+  state.expenses.push({ id: Date.now(), desc, cat, amount: amt, paid: false, slip: null });
+  saveData(); render();
+  document.getElementById('expDesc').value = '';
+  document.getElementById('expAmt').value  = '';
+}
+
+function deleteExpense(id) {
+  if (!confirm('ลบรายจ่ายรายการนี้?')) return;
+  state.expenses = state.expenses.filter(i => i.id !== id);
+  saveData(); render();
+}
+
+// สลับสถานะ "จ่ายแล้ว / ยังไม่จ่าย"
+function togglePaid(id) {
+  const item = state.expenses.find(i => i.id === id);
+  if (!item) return;
+  item.paid = !item.paid;
+  // ถ้าเปลี่ยนเป็นยังไม่จ่าย ให้ล้างสลิปออก
+  if (!item.paid) item.slip = null;
+  saveData(); render();
+}
+
+/* ==========================================
+   SLIP — Upload & View
+   ========================================== */
+// อัปโหลดรูปสลิป: แปลงเป็น Base64 แล้วบันทึก
+function uploadSlip(event, id) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { alert('กรุณาเลือกไฟล์รูปภาพ (.jpg, .png) ค่ะ'); return; }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const item = state.expenses.find(i => i.id === id);
+    if (item) {
+      item.slip = e.target.result; // base64 string
+      saveData(); render();
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// เปิด modal ดูสลิป
+function viewSlip(id) {
+  const item = state.expenses.find(i => i.id === id);
+  if (!item || !item.slip) return;
+  document.getElementById('slipImg').src = item.slip;
+  document.getElementById('slipModal').classList.add('open');
+}
+
+// ปิด modal เมื่อคลิก overlay
+function closeSlipModal(e) {
+  if (e.target === document.getElementById('slipModal')) {
+    document.getElementById('slipModal').classList.remove('open');
+  }
+}
+
+function closeSlipModalBtn() {
+  document.getElementById('slipModal').classList.remove('open');
+}
+
+/* ==========================================
+   RENDER ALL
+   ========================================== */
+function render() {
+  renderIncome();
+  renderExpenses();
+  renderSummary();
+}
+
+/* ==========================================
+   INIT
+   ========================================== */
+// แสดงวันที่ปัจจุบันใน header
+(function initDate() {
+  const d = new Date();
+  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('headerDate').textContent = d.toLocaleDateString('th-TH', opts);
+
+  // set default date input สำหรับ income
+  document.getElementById('incDate').value = d.toISOString().split('T')[0];
+})();
+
+// เรนเดอร์ครั้งแรก
+render();
+</script>
+</body>
+</html>
